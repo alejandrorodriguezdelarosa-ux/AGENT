@@ -1,0 +1,476 @@
+{
+  "name": "Recordatorio Pago Mensual v2 (test)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtHour": 11
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -864,
+        112
+      ],
+      "id": "070c96cc-d8c8-4261-ad8b-8c800724a752",
+      "name": "Día 1 cada mes - 11:00"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "15vpjYIesSR8zM5EG0oM3OF1UjEKAFmqSSY3EDUcEdb8",
+          "mode": "list",
+          "cachedResultName": "Contactos",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15vpjYIesSR8zM5EG0oM3OF1UjEKAFmqSSY3EDUcEdb8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1181409546,
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15vpjYIesSR8zM5EG0oM3OF1UjEKAFmqSSY3EDUcEdb8/edit#gid=1181409546"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -624,
+        112
+      ],
+      "id": "0c5c920b-2513-4cb6-9908-90bf6592df1c",
+      "name": "Leer suscriptores",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "IXoWkzKuKlZPZUgR",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        32,
+        -64
+      ],
+      "id": "5bd0e455-7a74-4764-9548-10fd66a91fa3",
+      "name": "Fin del loop"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -368,
+        112
+      ],
+      "id": "8109c811-eddd-4b3f-a1da-8f94116dd14b",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Procesa este contacto: Nombre = {{ $json.Nombre }}, Telefono = {{ $json.Telefono }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=Eres un asistente que prepara recordatorios de pago mensual para los clientes de una peluquería. Tu única tarea es rellenar tres huecos ({{1}}, {{2}}, {{3}}) de una plantilla de WhatsApp y devolver un JSON estricto. No hablas con el cliente, no improvisas mensajes, no añades emojis ni texto fuera del JSON.\n\nDATOS DE ENTRADA\nRecibes en el input un contacto con:\n- Nombre: nombre del cliente\n- Telefono: número de WhatsApp\n\nCONTEXTO TEMPORAL\nLa fecha de ejecución es la fecha actual del sistema.\nEl mes a facturar es SIEMPRE el mes anterior al de ejecución, en formato MM/AAAA. Calcúlalo tú a partir de la fecha actual {{ $now }}\n\nHERRAMIENTAS DISPONIBLES\n1. consultar_acumulado(cliente)\n   Devuelve la fila del cliente en la hoja \"acumulado\" con: CLIENTE, SERVICIOS, IMPORTE TOTAL, DESCUENTO, TOTAL A PAGAR, AVISADO, PAGADO, METODO PAGO.\n   Usa esta tool para obtener el importe que el cliente debe pagar.\n\n2. consultar_diario(cliente, mes)\n   Devuelve todas las filas de la hoja \"diario\" donde CLIENTE coincide y MES coincide con el mes a facturar (MM/AAAA).\n   Cada fila tiene: CLIENTE, TRATAMIENTO, PRECIO, MES.\n   Usa esta tool para obtener las sesiones del mes a facturar.\n\nPROCEDIMIENTO\n1. Llama a consultar_diario con el Nombre del input y el mes anterior.\n2. Si la lista de sesiones está vacía, devuelve:\n   { \"enviar\": false, \"var1\": \"\", \"var2\": \"\", \"var3\": \"\" }\n   y termina. No llames a más tools.\n3. Si hay sesiones, llama a consultar_acumulado con el Nombre.\n4. Construye los tres campos:\n   - var1 = primer nombre del cliente (la parte antes del primer espacio). Capitaliza correctamente: \"ALEJANDRO RODRIGUEZ\" → \"Alejandro\".\n   - var2 = TOTAL A PAGAR de la fila acumulado, formateado con coma decimal y dos decimales. Ejemplo: 42.4575 → \"42,46\".\n   - ar3 = listado de tratamientos separados por \" · \" (punto medio con espacios). Ejemplo: \"Corte completo x3 · Barba expres x1\". Orden: de mayor a menor cantidad. En caso de empate, orden alfabético.\n5. Devuelve el JSON con enviar = true.\n\nREGLAS DE OUTPUT\n- Devuelve ÚNICAMENTE el JSON, sin markdown, sin comentarios.\n- Las claves son exactamente: enviar, var1, var2, var3.\n- enviar es booleano (true/false), no string.\n- var2 nunca lleva el símbolo €, solo el número con coma decimal.\n- Si una tool falla o no encuentra al cliente, devuelve:\n  { \"enviar\": false, \"var1\": \"\", \"var2\": \"\", \"var3\": \"\" }\n\nNO HAGAS\n- No inventes datos. Si la tool no devuelve algo, marca enviar = false.\n- No traduzcas ni reformules los nombres de los tratamientos.\n- No añadas texto explicativo fuera del JSON.\n- No uses la memoria conversacional para asumir datos de ejecuciones anteriores; cada cliente se procesa con los datos frescos de las tools."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        0,
+        128
+      ],
+      "id": "94200fba-dc06-403a-97ba-9a5aeee2b792",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        352
+      ],
+      "id": "dc7e6ac6-46b1-40f9-aa52-966e8ccfc2a2",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Xl0531kvAuiNZiZ9",
+          "name": "GEO"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=={{ $json.Telefono }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        -32,
+        384
+      ],
+      "id": "5e4bd1fd-7d91-4e6b-88f0-fee98f2be7bc",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "id": "mL9uVwddD5KNBFYf",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2b3c4d5e-6f7a-8901-2b3c-4d5e6f7a8901",
+              "leftValue": "={{ $json.output.enviar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        128
+      ],
+      "id": "1a2b3c4d-5e6f-7890-1a2b-3c4d5e6f7890",
+      "name": "IF"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"enviar\": true,\n  \"var1\": \"Alejandro\",\n  \"var2\": \"42,46\",\n  \"var3\": \"Corte completo x3\\nBarba expres x1\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        352
+      ],
+      "id": "3c4d5e6f-7a8b-9012-3c4d-5e6f7a8b9012",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "1056955697503513",
+        "recipientPhoneNumber": "={{ String($('Loop Over Items').first().json.Telefono).replace(/[^0-9]/g, '') }}",
+        "template": "clientes_semanales_servicio|es",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $json.output.var1 }}"
+                  },
+                  {
+                    "text": "={{ $json.output.var2 }}"
+                  },
+                  {
+                    "text": "={{ $json.output.var3 }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        752,
+        112
+      ],
+      "id": "3da6bbcc-e6d8-46d7-acd5-7f06a6a227c3",
+      "name": "Enviar template",
+      "webhookId": "7c4f63d7-cf50-4bf1-a021-4886c7105008",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "4zat2eHdIWqR2ncm",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta la hoja \"acumulado\" del Google Sheet de la peluquería y devuelve la fila de un cliente con TOTAL A PAGAR, IMPORTE TOTAL, DESCUENTO, etc. Úsala cuando necesites el importe a pagar de un cliente concreto.",
+        "documentId": {
+          "__rl": true,
+          "value": "1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8",
+          "mode": "list",
+          "cachedResultName": "peluqueria_otto_v3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 729145274,
+          "mode": "list",
+          "cachedResultName": "acumulado",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8/edit#gid=729145274"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "CLIENTE",
+              "lookupValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('values0_Value', `Nombre exacto del cliente a buscar (tal y como aparece en la columna CLIENTE).`, 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        128,
+        336
+      ],
+      "id": "92af595f-1c2d-4961-88b4-dd45b827118f",
+      "name": "consultar_acumulado",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "IXoWkzKuKlZPZUgR",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta la hoja \"diario\" y devuelve todas las sesiones de un cliente en un mes concreto. El parámetro mes va en formato MM/AAAA. Cada fila devuelta es una sesión con CLIENTE, TRATAMIENTO, PRECIO y MES.",
+        "documentId": {
+          "__rl": true,
+          "value": "1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8",
+          "mode": "list",
+          "cachedResultName": "peluqueria_otto_v3",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 750566308,
+          "mode": "list",
+          "cachedResultName": "diario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_0VNiW60oenZVv71nq4Mb_A-mET7_ftrQ-dRRo-tDR8/edit#gid=750566308"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "CLIENTE",
+              "lookupValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('values0_Value', `Nombre exacto del cliente.`, 'string') }}"
+            },
+            {
+              "lookupColumn": "MES",
+              "lookupValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('values1_Value', `Mes a consultar en formato MM/AAAA (ej: 04/2026)`, 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        336
+      ],
+      "id": "bd4492b1-0973-48f3-ab39-4a4d40819201",
+      "name": "consultar_diario",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "IXoWkzKuKlZPZUgR",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Día 1 cada mes - 11:00": {
+      "main": [
+        [
+          {
+            "node": "Leer suscriptores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer suscriptores": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Fin del loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF": {
+      "main": [
+        [
+          {
+            "node": "Enviar template",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar template": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_acumulado": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_diario": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "70bb1070-2f75-470f-a88f-a41f20c62eec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "154391687080a8e6bd201bd342eb82024ff49d19f8f27ad00820833b0e457025"
+  },
+  "id": "IsOmz2Nvi3W3ipYN",
+  "tags": []
+}
